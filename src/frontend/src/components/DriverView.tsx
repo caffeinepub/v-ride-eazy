@@ -1,0 +1,96 @@
+import { useState } from 'react';
+import MapView from './MapView';
+import DriverPanel from './DriverPanel';
+import ActiveRidePanel from './ActiveRidePanel';
+import BottomNavigation from './BottomNavigation';
+import ProfileSection from './sections/ProfileSection';
+import EarningsSection from './sections/EarningsSection';
+import RechargeSection from './sections/RechargeSection';
+import RewardsSection from './sections/RewardsSection';
+import ServiceSection from './sections/ServiceSection';
+import DemandSection from './sections/DemandSection';
+import ReferSection from './sections/ReferSection';
+import HelpSection from './sections/HelpSection';
+import SOSSection from './sections/SOSSection';
+import { useGetDriverActiveRides } from '../hooks/useQueries';
+
+export interface Location {
+  lat: number;
+  lng: number;
+  address: string;
+}
+
+export interface TripData {
+  pickup: Location | null;
+  dropoff: Location | null;
+  distance: number;
+  duration: number;
+  isSimulating: boolean;
+}
+
+export default function DriverView() {
+  const [tripData, setTripData] = useState<TripData>({
+    pickup: null,
+    dropoff: null,
+    distance: 0,
+    duration: 0,
+    isSimulating: false,
+  });
+  const [activeSection, setActiveSection] = useState('home');
+
+  const { data: activeRides } = useGetDriverActiveRides();
+  const hasActiveRide = activeRides && activeRides.length > 0;
+
+  const handleSimulationToggle = (isSimulating: boolean) => {
+    setTripData((prev) => ({
+      ...prev,
+      isSimulating,
+    }));
+  };
+
+  const renderContent = () => {
+    if (activeSection !== 'home') {
+      return (
+        <div className="flex-1 overflow-y-auto pb-20">
+          {activeSection === 'profile' && <ProfileSection />}
+          {activeSection === 'earnings' && <EarningsSection />}
+          {activeSection === 'recharge' && <RechargeSection />}
+          {activeSection === 'rewards' && <RewardsSection />}
+          {activeSection === 'service' && <ServiceSection />}
+          {activeSection === 'demand' && <DemandSection />}
+          {activeSection === 'refer' && <ReferSection />}
+          {activeSection === 'help' && <HelpSection />}
+          {activeSection === 'sos' && <SOSSection />}
+        </div>
+      );
+    }
+
+    return (
+      <div className="flex flex-1 flex-col lg:flex-row pb-20">
+        <div className="order-2 lg:order-1 lg:w-2/5 xl:w-1/3">
+          {hasActiveRide ? (
+            <ActiveRidePanel ride={activeRides[0]} userRole="driver" />
+          ) : (
+            <DriverPanel />
+          )}
+        </div>
+        <div className="order-1 h-[50vh] lg:order-2 lg:h-auto lg:flex-1">
+          <MapView
+            tripData={tripData}
+            onLocationSelect={() => {}}
+            onRouteCalculated={() => {}}
+            onSimulationToggle={handleSimulationToggle}
+            activeRide={hasActiveRide ? activeRides[0] : null}
+          />
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="flex flex-1 flex-col">
+      {renderContent()}
+      <BottomNavigation activeSection={activeSection} onSectionChange={setActiveSection} />
+    </div>
+  );
+}

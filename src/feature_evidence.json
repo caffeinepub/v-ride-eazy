@@ -1,0 +1,75 @@
+{
+  "kind": "feature_evidence_report",
+  "features": [
+    {
+      "featureId": "feature-remove-the-document-verification-requirement-for-rider-and-driver-account-usage-allow-riders-and-drivers-to-book-and-accept-rides-without-waiting-for-document-approval-or-verification-status",
+      "featureTitle": "Remove the document verification requirement for rider and driver account usage: allow riders and drivers to book and accept rides without waiting for document approval or verification status.",
+      "files": [
+        "frontend/src/components/DriverView.tsx",
+        "frontend/src/components/RiderView.tsx"
+      ],
+      "components": [
+        "core-infrastructure@1.0.2",
+        "shadcn-ui@1.0.0",
+        "build-template-react@1.0.0",
+        "initial-app@1.0.0",
+        "http-outcalls@3.0.0",
+        "authorization@4.0.0",
+        "blob-storage@4.0.0",
+        "user-approval@3.0.0",
+        "github-export-icp-cli@1.0.0"
+      ],
+      "testIds": [
+        "REQ-10"
+      ],
+      "confidence": "high"
+    },
+    {
+      "featureId": "feature-keep-document-upload-functionality-available-for-riders-and-drivers-so-users-can-still-upload-required-documents-government-id-front-back-for-riders-government-id-rc-permit-insurance-fitness-for-drivers-via-the-existing-documentuploadmodal",
+      "featureTitle": "Keep document upload functionality available for riders and drivers so users can still upload required documents (government ID front/back for riders; government ID, RC, Permit, Insurance, Fitness for drivers) via the existing DocumentUploadModal.",
+      "files": [
+        "frontend/src/components/DriverView.tsx",
+        "frontend/src/components/RiderView.tsx"
+      ],
+      "components": [
+        "core-infrastructure@1.0.2",
+        "shadcn-ui@1.0.0",
+        "build-template-react@1.0.0",
+        "initial-app@1.0.0",
+        "http-outcalls@3.0.0",
+        "authorization@4.0.0",
+        "blob-storage@4.0.0",
+        "user-approval@3.0.0",
+        "github-export-icp-cli@1.0.0"
+      ],
+      "testIds": [
+        "REQ-11"
+      ],
+      "confidence": "high"
+    },
+    {
+      "featureId": "feature-ensure-admin-users-can-still-view-approve-reject-and-delete-uploaded-documents-for-all-riders-and-drivers-via-the-existing-admin-document-verification-panel-and-the-riderslistpage-driverslistpage",
+      "featureTitle": "Ensure admin users can still view, approve, reject, and delete uploaded documents for all riders and drivers via the existing admin document verification panel and the RidersListPage/DriversListPage.",
+      "files": [
+        "frontend/src/components/DocumentVerificationPanel.tsx",
+        "frontend/src/components/DriversListPage.tsx",
+        "frontend/src/components/RidersListPage.tsx"
+      ],
+      "components": [
+        "core-infrastructure@1.0.2",
+        "shadcn-ui@1.0.0",
+        "build-template-react@1.0.0",
+        "initial-app@1.0.0",
+        "http-outcalls@3.0.0",
+        "authorization@4.0.0",
+        "blob-storage@4.0.0",
+        "user-approval@3.0.0",
+        "github-export-icp-cli@1.0.0"
+      ],
+      "testIds": [
+        "REQ-12"
+      ],
+      "confidence": "high"
+    }
+  ]
+}

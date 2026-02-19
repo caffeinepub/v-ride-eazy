@@ -1,0 +1,88 @@
+{
+  "kind": "coverage_report",
+  "version": "1.0",
+  "generatedAt": "2026-02-19T17:11:30.013Z",
+  "sources": {
+    "buildRequest": true,
+    "implementationPlan": true
+  },
+  "requirements": {
+    "total": 4,
+    "implemented": 3,
+    "items": [
+      {
+        "id": "REQ-10",
+        "summary": "Remove the document verification requirement for rider and driver account usage: allow riders and drivers to book and accept rides without waiting for document approval or verification status.",
+        "status": "implemented",
+        "plannedFiles": [
+          "frontend/src/components/RiderView.tsx",
+          "frontend/src/components/DriverView.tsx",
+          "frontend/src/components/TripPanel.tsx",
+          "frontend/src/components/ActiveRidePanel.tsx"
+        ],
+        "matchedFiles": [
+          "frontend/src/components/RiderView.tsx",
+          "frontend/src/components/DriverView.tsx"
+        ]
+      },
+      {
+        "id": "REQ-11",
+        "summary": "Keep document upload functionality available for riders and drivers so users can still upload required documents (government ID front/back for riders; government ID, RC, Permit, Insurance, Fitness for drivers) via the existing DocumentUploadModal.",
+        "status": "implemented",
+        "plannedFiles": [
+          "frontend/src/components/DocumentUploadModal.tsx",
+          "frontend/src/components/RiderView.tsx",
+          "frontend/src/components/DriverView.tsx"
+        ],
+        "matchedFiles": [
+          "frontend/src/components/RiderView.tsx",
+          "frontend/src/components/DriverView.tsx"
+        ]
+      },
+      {
+        "id": "REQ-12",
+        "summary": "Ensure admin users can still view, approve, reject, and delete uploaded documents for all riders and drivers via the existing admin document verification panel and the RidersListPage/DriversListPage.",
+        "status": "implemented",
+        "plannedFiles": [
+          "frontend/src/components/DocumentVerificationPanel.tsx",
+          "frontend/src/components/RidersListPage.tsx",
+          "frontend/src/components/DriversListPage.tsx"
+        ],
+        "matchedFiles": [
+          "frontend/src/components/DocumentVerificationPanel.tsx",
+          "frontend/src/components/RidersListPage.tsx",
+          "frontend/src/components/DriversListPage.tsx"
+        ]
+      },
+      {
+        "id": "REQ-13",
+        "summary": "Update backend logic to treat document verification status as optional metadata that does not block trip booking or acceptance: remove any checks in bookTrip and acceptTrip that require the caller's documents to be verified.",
+        "status": "unknown",
+        "plannedFiles": [],
+        "matchedFiles": []
+      }
+    ]
+  },
+  "changedFiles": [
+    "backend/main.mo",
+    "build-request.json",
+    "caffeine.lock.json",
+    "feature_evidence.json",
+    "frontend-file-summaries.txt",
+    "frontend-implementation-plan.json",
+    "frontend/src/backend.d.ts",
+    "frontend/src/backend.ts",
+    "frontend/src/components/DocumentVerificationPanel.tsx",
+    "frontend/src/components/DriverView.tsx",
+    "frontend/src/components/DriversListPage.tsx",
+    "frontend/src/components/RiderView.tsx",
+    "frontend/src/components/RidersListPage.tsx",
+    "frontend/src/config.ts",
+    "frontend/src/declarations/backend.did.d.ts",
+    "frontend/src/declarations/backend.did.js",
+    "project_state.json",
+    "scratch/component-selection.json",
+    "spec.md",
+    "spec_vs_diff_report.json"
+  ]
+}

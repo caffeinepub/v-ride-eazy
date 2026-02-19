@@ -1,0 +1,95 @@
+{
+  "kind": "build_request",
+  "title": "Make document viewing available in admin without requiring verification for rider/driver account usage",
+  "priority": "normal",
+  "requirements": [
+    {
+      "id": "REQ-10",
+      "text": "Remove the document verification requirement for rider and driver account usage: allow riders and drivers to book and accept rides without waiting for document approval or verification status.",
+      "target": "both",
+      "source": {
+        "messageIds": [
+          "msg-user-final"
+        ],
+        "quotes": [
+          "Make app documents view in admin app but verification not compulsory without verification also account use Rider and Drivers"
+        ]
+      },
+      "acceptanceCriteria": [
+        "Riders can view the map, plan trips, and book rides even if their documents are unverified or not uploaded",
+        "Drivers can toggle online status, view incoming ride requests, and accept rides even if their documents are unverified or not uploaded",
+        "Backend booking and acceptance methods do not check or enforce document verification status",
+        "Frontend removes any document verification gates that block riders or drivers from accessing core features"
+      ]
+    },
+    {
+      "id": "REQ-11",
+      "text": "Keep document upload functionality available for riders and drivers so users can still upload required documents (government ID front/back for riders; government ID, RC, Permit, Insurance, Fitness for drivers) via the existing DocumentUploadModal.",
+      "target": "frontend",
+      "source": {
+        "messageIds": [
+          "msg-user-final"
+        ],
+        "quotes": [
+          "Make app documents view in admin app"
+        ]
+      },
+      "acceptanceCriteria": [
+        "Document upload UI remains accessible to riders and drivers",
+        "Users can upload documents at any time without being forced to do so before using the app",
+        "Uploaded documents are stored and associated with the user's principal as before"
+      ]
+    },
+    {
+      "id": "REQ-12",
+      "text": "Ensure admin users can still view, approve, reject, and delete uploaded documents for all riders and drivers via the existing admin document verification panel and the RidersListPage/DriversListPage.",
+      "target": "frontend",
+      "source": {
+        "messageIds": [
+          "msg-user-final"
+        ],
+        "quotes": [
+          "Make app documents view in admin app"
+        ]
+      },
+      "acceptanceCriteria": [
+        "Admin document verification panel displays all uploaded documents with user details",
+        "Admin can approve or reject documents via the existing UI controls",
+        "Admin can view document thumbnails and metadata on the RidersListPage and DriversListPage",
+        "Document approval/rejection status updates are saved to the backend as before"
+      ]
+    },
+    {
+      "id": "REQ-13",
+      "text": "Update backend logic to treat document verification status as optional metadata that does not block trip booking or acceptance: remove any checks in bookTrip and acceptTrip that require the caller's documents to be verified.",
+      "target": "backend",
+      "source": {
+        "messageIds": [
+          "msg-user-final"
+        ],
+        "quotes": [
+          "without verification also account use Rider and Drivers"
+        ]
+      },
+      "acceptanceCriteria": [
+        "Backend bookTrip method does not trap or return an error if the rider's documents are unverified",
+        "Backend acceptTrip method does not trap or return an error if the driver's documents are unverified",
+        "Document verification status remains stored and queryable for admin purposes but does not affect ride lifecycle"
+      ]
+    }
+  ],
+  "constraints": [
+    "Do not remove existing document upload UI or backend document storage",
+    "Do not break existing admin document verification workflows (approve/reject/delete)",
+    "Keep document metadata and verification status fields in the backend for admin visibility"
+  ],
+  "nonGoals": [
+    "Removing document upload functionality entirely",
+    "Changing the set of required document types",
+    "Modifying admin permissions or access control for document management"
+  ],
+  "imageRequirements": {
+    "required": [],
+    "edits": []
+  }
+}

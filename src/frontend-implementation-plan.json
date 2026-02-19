@@ -1,0 +1,92 @@
+{
+  "kind": "implementation_plan",
+  "version": "1.0",
+  "title": "Make document viewing available in admin without requiring verification for rider/driver account usage",
+  "requirements": [
+    {
+      "id": "REQ-10",
+      "summary": "Remove document verification requirement for rider and driver account usage: allow riders and drivers to book and accept rides without waiting for document approval or verification status",
+      "acceptanceCriteria": [
+        "Riders can view the map, plan trips, and book rides even if their documents are unverified or not uploaded",
+        "Drivers can toggle online status, view incoming ride requests, and accept rides even if their documents are unverified or not uploaded",
+        "Backend booking and acceptance methods do not check or enforce document verification status",
+        "Frontend removes any document verification gates that block riders or drivers from accessing core features"
+      ],
+      "file_operations": [
+        {
+          "path": "frontend/src/components/RiderView.tsx",
+          "operation": "modify",
+          "description": "Remove conditional rendering that blocks map/trip UI when documents are unverified. Remove verification status checks that prevent access to core booking features. Ensure riders can always access TripPanel and MapView regardless of documentVerification status. Keep the document upload UI accessible but non-blocking."
+        },
+        {
+          "path": "frontend/src/components/DriverView.tsx",
+          "operation": "modify",
+          "description": "Remove conditional rendering that blocks driver panel/map when documents are unverified. Remove verification status checks that prevent drivers from toggling online status or accepting rides. Ensure drivers can always access DriverPanel and ride request views regardless of documentVerification status. Keep the document upload UI accessible but non-blocking."
+        },
+        {
+          "path": "frontend/src/components/TripPanel.tsx",
+          "operation": "modify",
+          "description": "Remove any verification status checks that prevent riders from estimating fares or booking trips. Ensure the bookTrip mutation can be called regardless of the rider's document verification status. Keep geolocation, fare estimation, and booking flow fully accessible to all riders."
+        },
+        {
+          "path": "frontend/src/components/ActiveRidePanel.tsx",
+          "operation": "modify",
+          "description": "Remove any verification status checks that prevent drivers from accepting trips or completing rides. Ensure acceptTrip and trip completion flows work regardless of driver document verification status. Keep OTP verification, rating, and payment flows fully accessible."
+        }
+      ]
+    },
+    {
+      "id": "REQ-11",
+      "summary": "Keep document upload functionality available for riders and drivers so users can still upload required documents via the existing DocumentUploadModal",
+      "acceptanceCriteria": [
+        "Document upload UI remains accessible to riders and drivers",
+        "Users can upload documents at any time without being forced to do so before using the app",
+        "Uploaded documents are stored and associated with the user's principal as before"
+      ],
+      "file_operations": [
+        {
+          "path": "frontend/src/components/DocumentUploadModal.tsx",
+          "operation": "modify",
+          "description": "Ensure the modal remains fully functional for voluntary document uploads. Keep all existing upload logic, progress tracking, and submission handling intact. Remove any forced/mandatory upload workflows if present, making uploads optional. Verify the component's usage instructions for the blob-storage component before implementing."
+        },
+        {
+          "path": "frontend/src/components/RiderView.tsx",
+          "operation": "modify",
+          "description": "Provide optional access to DocumentUploadModal (e.g., via a settings or profile menu) so riders can upload documents voluntarily. Do not force riders to open the modal before using core features."
+        },
+        {
+          "path": "frontend/src/components/DriverView.tsx",
+          "operation": "modify",
+          "description": "Provide optional access to DocumentUploadModal (e.g., via a settings or profile menu) so drivers can upload documents voluntarily. Do not force drivers to open the modal before using core features."
+        }
+      ]
+    },
+    {
+      "id": "REQ-12",
+      "summary": "Ensure admin users can still view, approve, reject, and delete uploaded documents for all riders and drivers via the existing admin document verification panel and the RidersListPage/DriversListPage",
+      "acceptanceCriteria": [
+        "Admin document verification panel displays all uploaded documents with user details",
+        "Admin can approve or reject documents via the existing UI controls",
+        "Admin can view document thumbnails and metadata on the RidersListPage and DriversListPage",
+        "Document approval/rejection status updates are saved to the backend as before"
+      ],
+      "file_operations": [
+        {
+          "path": "frontend/src/components/DocumentVerificationPanel.tsx",
+          "operation": "modify",
+          "description": "Ensure the panel continues to display all uploaded documents with filtering, thumbnails, and metadata. Keep approve/reject/delete functionality intact. Verify that document status updates (approveDocument, rejectDocument, deleteDocument) are called correctly. Add clarifying UI text indicating that document verification is for admin tracking only and does not block user access."
+        },
+        {
+          "path": "frontend/src/components/RidersListPage.tsx",
+          "operation": "modify",
+          "description": "Ensure rider document thumbnails and verification status are displayed. Keep document approval/rejection controls functional. Add UI text clarifying that document status does not prevent riders from using the app."
+        },
+        {
+          "path": "frontend/src/components/DriversListPage.tsx",
+          "operation": "modify",
+          "description": "Ensure driver document thumbnails and verification status are displayed. Keep document approval/rejection controls functional. Add UI text clarifying that document status does not prevent drivers from using the app."
+        }
+      ]
+    }
+  ]
+}

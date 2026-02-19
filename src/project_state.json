@@ -1,0 +1,584 @@
+{
+  "schemaVersion": "1.0.0",
+  "projectStateVersion": 16,
+  "summary": "V Ride Eazy is a ride-booking (cab-hailing) application built with a React/TanStack Router + React Query frontend and a Motoko backend deployed on the Internet Computer. Authenticated users create a rider/driver profile, upload KYC documents, and (once verified) can book or accept trips. Admin users manage users/drivers, review/approve/reject documents, configure region pricing, and view payment analytics/transactions. The app is PWA-enabled (service worker + manifest) and includes Capacitor-based native mobile build scaffolding plus APK download management.",
+  "architectural_notes": [
+    "Monorepo split into `frontend/` (React/TypeScript) and `backend/` (Motoko actor canister).",
+    "Frontend uses TanStack Router for client-side routing and route-level code-splitting (React.lazy + Suspense) to reduce initial load time.",
+    "Frontend uses @tanstack/react-query for server state, caching, background refetch (polling) for live-ish admin panels, and mutation-driven cache invalidation.",
+    "Backend follows an actor-centric design (single main actor) with persistent data stored in `mo:core/Map` structures (users, trips, documents, payments, regions, APK files).",
+    "Backend authorization is centralized via an AccessControl module and a MixinAuthorization mixin; first caller with a shared secret becomes admin (secret compared against an env var).",
+    "Backend includes a separate user-approval state machine/module (pending/approved/rejected) in addition to document verification status.",
+    "Backend includes reusable modules for IC HTTP outcalls (GET/POST with transform) and a blob-storage integration mixin for storage gateway maintenance and dead-blob pruning workflows.",
+    "Frontend implements a custom canvas-based map (OpenStreetMap tiles) with geolocation detection (Capacitor plugin when available, browser fallback), reverse-geocoding via Nominatim, and basic route visualization.",
+    "PWA support via `manifest.json` and a service worker implementing cache-first for static assets and network-first for API-like routes.",
+    "Mobile distribution tooling is present: Capacitor configuration, Android/iOS projects, and UI + backend primitives for APK metadata listing/upload + public latest APK metadata retrieval."
+  ],
+  "known_issues": [
+    "Several critical trip lifecycle hooks are stubbed in the frontend and do not call backend methods: `useVerifyTripOTP`, `useCompleteTrip`, `useRateDriver`, `useRateRider`, and `useProcessPayment` currently return hardcoded values / do nothing.",
+    "Frontend active-ride queries for riders/drivers call `actor.getAllTrips()` and filter client-side; backend restricts `getAllTrips` to admins only, so rider/driver views will trap/fail in real use. A per-user trip query endpoint is missing on the backend and/or incorrect hook usage.",
+    "Frontend `useSaveCallerUserProfile` sets `principal = Principal.anonymous()` in the stored profile object; backend indexes profiles by caller principal but also stores the profile’s `principal` field, causing profiles to display/behave inconsistently (e.g., admin lists may show anonymous principals).",
+    "Backend trip management is incomplete relative to the UI: there are no backend endpoints for starting a trip via OTP, completing a trip, canceling/expiring trips, updating ratings, or tracking driver availability/location. Driver auto-assignment relies on `driverLocations`, but no public method exists to update driver locations/availability, so auto-assignment will not work as intended.",
+    "Frontend fare estimation (`useGenerateTrip`) is computed locally with a simplistic formula; backend has pricing-based fare calculation but does not expose a fare-estimate endpoint separate from booking.",
+    "Backend region/pricing administration cannot succeed unless `regions` are seeded; `updateRegionPricing` traps if the region does not exist and there is no public method to create/add regions.",
+    "Document upload UI enforces “front/back” uploads, but backend document metadata has no notion of sides; uploading both sides creates multiple documents of the same `DocumentType`, which may confuse admins and does not truly validate two-sided requirements.",
+    "`DocumentUploadModal` maps several driver-required documents (Permit/Insurance/Fitness) onto existing backend `DocumentType` values in a way that appears semantically incorrect (e.g., using `driverProfilePhoto`, `riderIDProof`, `riderProfilePhoto` for non-matching labels).",
+    "Backend `cleanOldDocuments` constructs a `newMap` but returns the original `documentMap`, so old-document cleanup effectively does nothing.",
+    "Admin Rate Management: even when logged in as admin, attempting to set ride-type pricing shows \"Unauthorized: Only admins can set ride-type pricing\" (admin auth/role detection or authorization gating likely failing for that endpoint)."
+  ],
+  "isFixRequest": false,
+  "existing_features": [
+    {
+      "id": "IF-1",
+      "title": "Internet Identity authentication provider",
+      "synonyms": [
+        "II login",
+        "DFINITY auth-client login"
+      ],
+      "description": "Provides an `InternetIdentityProvider` context with login/logout, persisted delegation identity loading, and status flags (initializing/logging-in/success/error). Used to authenticate users via Internet Identity and expose an Identity object to the rest of the app.",
+      "reqIds": [],
+      "version": 1
+    },
+    {
+      "id": "IF-2",
+      "title": "Backend actor initialization with access control secret",
+      "synonyms": [
+        "Actor creation",
+        "ICP canister actor hook"
+      ],
+      "description": "`useActor` creates an authenticated or anonymous canister actor and initializes backend access control by calling `_initializeAccessControlWithSecret` using a secret token extracted from the URL hash/session. It also invalidates and refetches dependent React Query caches on identity changes.",
+      "reqIds": [],
+      "version": 1
+    },
+    {
+      "id": "IF-3",
+      "title": "Role-based routing with TanStack Router and code-splitting",
+      "synonyms": [
+        "Role-based UI",
+        "Lazy routes"
+      ],
+      "description": "App routing is implemented with TanStack Router and React.lazy/Suspense. The root component selects rider/driver/admin views based on the user profile’s role, while admin sub-pages are exposed as dedicated routes.",
+      "reqIds": [],
+      "version": 1
+    },
+    {
+      "id": "IF-4",
+      "title": "User profile creation and retrieval",
+      "synonyms": [
+        "Profile setup",
+        "Persistent user profile"
+      ],
+      "description": "Authenticated users can fetch their profile (`getCallerUserProfile`) and create/update it (`saveCallerUserProfile`) via React Query hooks. UI includes a first-run ProfileSetupModal requiring name and role, and vehicle number for drivers.",
+      "reqIds": [],
+      "version": 1
+    },
+    {
+      "id": "IF-5",
+      "title": "Document upload with previews and progress simulation",
+      "synonyms": [
+        "KYC upload",
+        "DocumentUploadModal"
+      ],
+      "description": "Users upload role-dependent documents through a modal with image validation, preview rendering, per-file progress display, and submission gating until all required uploads complete. Upload uses a React Query mutation that base64-encodes image bytes and calls backend `uploadDocument`.",
+      "reqIds": [],
+      "version": 1
+    },
+    {
+      "id": "IF-6",
+      "title": "Document verification gating for riders/drivers",
+      "synonyms": [
+        "Verification status gating",
+        "KYC gating"
+      ],
+      "description": "Rider and driver home screens query `getVerificationStatus` and prevent booking/accepting rides until document verification is approved. UI shows pending/required messaging while documents are under review.",
+      "reqIds": [],
+      "version": 1
+    },
+    {
+      "id": "IF-7",
+      "title": "Admin document verification console",
+      "synonyms": [
+        "DocumentVerificationPanel",
+        "KYC admin"
+      ],
+      "description": "Admin UI to list all uploaded documents, filter by role and status, preview thumbnails/full images, and approve/reject/delete documents with confirmation dialogs. Includes manual refresh and background refetch for near-real-time updates.",
+      "reqIds": [],
+      "version": 1
+    },
+    {
+      "id": "IF-8",
+      "title": "Admin user management (list/view/edit/approve/reject/delete)",
+      "synonyms": [
+        "UsersListPanel",
+        "Account administration"
+      ],
+      "description": "Admin can list all users, view details, edit name/vehicle/contact fields, set approval (approved/rejected), and delete accounts via dedicated hooks calling backend admin methods. Includes dialogs and confirmation flows.",
+      "reqIds": [],
+      "version": 1
+    },
+    {
+      "id": "IF-9",
+      "title": "Admin driver management (list/view/edit/approve/reject/delete)",
+      "synonyms": [
+        "DriversListPanel",
+        "Drivers administration"
+      ],
+      "description": "Admin can list and manage drivers similarly to users, including viewing/editing driver data and approving/rejecting driver verification status.",
+      "reqIds": [],
+      "version": 1
+    },
+    {
+      "id": "IF-10",
+      "title": "Dedicated admin pages for riders and drivers with document thumbnails",
+      "synonyms": [
+        "DriversListPage",
+        "RidersListPage"
+      ],
+      "description": "Admin-facing pages provide tabular lists of riders/drivers showing uploaded document thumbnails, per-document status badges, and quick actions to approve/reject documents and set overall user approval.",
+      "reqIds": [],
+      "version": 1
+    },
+    {
+      "id": "IF-11",
+      "title": "Admin dashboard with live active rides and trip history tables",
+      "synonyms": [
+        "AdminView",
+        "Operations dashboard"
+      ],
+      "description": "Admin dashboard shows key metrics (active rides, revenue, ratings, daily completions) plus tables for active rides and recent trip history. Provides navigation cards to admin subsections (drivers, riders, documents, rates, payments) and displays support contact + APK download.",
+      "reqIds": [],
+      "version": 1
+    },
+    {
+      "id": "IF-12",
+      "title": "Canvas-based interactive map with GPS and reverse geocoding",
+      "synonyms": [
+        "MapView",
+        "OpenStreetMap tiles canvas"
+      ],
+      "description": "A custom canvas map loads OpenStreetMap tiles, supports dragging and zooming, allows click-to-set pickup/dropoff when in selection mode, auto-detects device location (Capacitor Geolocation with browser fallback), and reverse-geocodes coordinates via Nominatim.",
+      "reqIds": [],
+      "version": 1
+    },
+    {
+      "id": "IF-13",
+      "title": "Trip planning UI with distance/duration calculation and fare preview",
+      "synonyms": [
+        "TripPanel",
+        "Fare estimate UI"
+      ],
+      "description": "Rider trip panel integrates with the map to set pickup/dropoff, computes route distance (haversine) and estimated duration, detects country for pricing context, generates a fare estimate (currently client-side) and displays all fares in INR before booking.",
+      "reqIds": [],
+      "version": 1
+    },
+    {
+      "id": "IF-14",
+      "title": "Trip booking flow (backend bookTrip)",
+      "synonyms": [
+        "Book ride",
+        "Trip request"
+      ],
+      "description": "Frontend books a ride via backend `bookTrip` with pickup/dropoff, countryCode, distance, duration, and tripType. Backend creates a new trip, calculates fare from regional pricing, and marks the trip as requested (or accepted if nearby drivers exist).",
+      "reqIds": [],
+      "version": 1
+    },
+    {
+      "id": "IF-15",
+      "title": "Driver accept ride (backend acceptTrip)",
+      "synonyms": [
+        "Accept trip",
+        "Driver assignment"
+      ],
+      "description": "Drivers can accept a requested trip via `acceptTrip`. Backend enforces authenticated + verified driver role and updates the trip status to accepted with driver assignment time.",
+      "reqIds": [],
+      "version": 1
+    },
+    {
+      "id": "IF-16",
+      "title": "Active ride UI with OTP entry, completion gesture, rating and payment dialogs",
+      "synonyms": [
+        "ActiveRidePanel",
+        "Trip progress UI"
+      ],
+      "description": "Provides a unified trip status panel for riders and drivers showing trip details and fare, OTP entry/display UI, a slide-to-confirm completion control for drivers, and post-trip rating and payment dialogs (UI-level flows).",
+      "reqIds": [],
+      "version": 1
+    },
+    {
+      "id": "IF-17",
+      "title": "Driver dashboard panel (online toggle and stats)",
+      "synonyms": [
+        "DriverPanel",
+        "Driver home"
+      ],
+      "description": "Driver dashboard provides an online/offline toggle UI (local state) and displays driver rating/earnings/ride counts from the user profile, plus a waiting-for-requests state when online.",
+      "reqIds": [],
+      "version": 1
+    },
+    {
+      "id": "IF-18",
+      "title": "Bottom navigation with 10 sections and enhanced 3D styling",
+      "synonyms": [
+        "BottomNavigation",
+        "Section navigation"
+      ],
+      "description": "Implements a bottom navigation bar with auto-hide on scroll/touch, active state management, and 3D-styled icon buttons for sections: Home, Profile, Earnings, Recharge, Rewards, Service, Demand, Refer, Help, SOS.",
+      "reqIds": [],
+      "version": 1
+    },
+    {
+      "id": "IF-19",
+      "title": "Informational/utility sections (Profile, Earnings, Recharge, Rewards, Service, Demand, Refer, Help, SOS)",
+      "synonyms": [
+        "App sections",
+        "Rider/Driver tabs"
+      ],
+      "description": "Implements multiple section pages including profile display, earnings breakdown (INR formatted), recharge UI (mock), rewards display (mock), service schedule (mock), demand hotspots (mock), referral code copy/share, help/FAQ with click-to-call, and SOS with geolocation sharing.",
+      "reqIds": [],
+      "version": 1
+    },
+    {
+      "id": "IF-20",
+      "title": "Admin rate management (region pricing)",
+      "synonyms": [
+        "Pricing configuration",
+        "RateManagementPage"
+      ],
+      "description": "Admin UI to fetch and update regional pricing (base fare, cost per km/min, surge multiplier) with validation and a fare preview calculator. Uses backend `getRegionPricing`, `getAllRegionPricing`, and `updateRegionPricing`.",
+      "reqIds": [],
+      "version": 1
+    },
+    {
+      "id": "IF-21",
+      "title": "Payment analytics and transaction history (admin)",
+      "synonyms": [
+        "PaymentOptionsPage",
+        "Payment summary"
+      ],
+      "description": "Admin UI displays payment summary metrics and a transaction history table with filtering by payment method. Uses backend queries `getPaymentSummary` and `getAllPaymentTransactions`; backend supports recording payments via `recordPayment`.",
+      "reqIds": [],
+      "version": 1
+    },
+    {
+      "id": "IF-22",
+      "title": "Customer care number configuration and display",
+      "synonyms": [
+        "Support phone number",
+        "Customer care"
+      ],
+      "description": "Backend exposes a public `getCustomerCareNumber` and admin-only update method. Frontend shows the support number in multiple admin headers and within the Help section (with click-to-call).",
+      "reqIds": [],
+      "version": 1
+    },
+    {
+      "id": "IF-23",
+      "title": "APK distribution and download UX",
+      "synonyms": [
+        "APK download button",
+        "Mobile app download"
+      ],
+      "description": "Backend stores uploaded APK file metadata and exposes a public endpoint to retrieve latest active APK metadata. Frontend provides an APKDownloadButton with version/build/checksum display, confirmation, download trigger, and installation instructions.",
+      "reqIds": [],
+      "version": 1
+    },
+    {
+      "id": "IF-24",
+      "title": "PWA support (manifest + service worker caching/offline)",
+      "synonyms": [
+        "Installable web app",
+        "Offline caching"
+      ],
+      "description": "Includes a web app manifest and a service worker that caches static assets on install and uses cache-first/static + network-first/API strategies to improve performance and provide basic offline behavior.",
+      "reqIds": [],
+      "version": 1
+    },
+    {
+      "id": "IF-25",
+      "title": "Capacitor-based native mobile scaffolding",
+      "synonyms": [
+        "Android/iOS builds",
+        "Capacitor integration"
+      ],
+      "description": "Project contains Capacitor configuration, Android and iOS platform projects, and build documentation for generating APK/IPA, including required permissions (location, camera, microphone) for ride tracking and document upload flows.",
+      "reqIds": [],
+      "version": 1
+    },
+    {
+      "id": "IF-26",
+      "title": "Backend access control and admin bootstrap",
+      "synonyms": [
+        "Authorization",
+        "Admin token bootstrap"
+      ],
+      "description": "Motoko AccessControl module assigns roles (admin/user/guest). Initialization uses an environment variable (`CAFFEINE_ADMIN_TOKEN`) and a user-provided secret so the first successful caller becomes admin. Includes APIs to query caller role/admin status and assign roles (admin-only).",
+      "reqIds": [],
+      "version": 1
+    },
+    {
+      "id": "IF-27",
+      "title": "Backend document storage, review, and verification status computation",
+      "synonyms": [
+        "KYC backend",
+        "Document metadata"
+      ],
+      "description": "Backend persists uploaded document metadata, supports admin listing and actions (approve/reject/delete), and computes per-user document verification status (pending/approved/rejected/partiallyApproved) based on required document types per role.",
+      "reqIds": [],
+      "version": 1
+    },
+    {
+      "id": "IF-28",
+      "title": "Backend trip booking and driver acceptance primitives",
+      "synonyms": [
+        "Trip backend",
+        "Ride backend"
+      ],
+      "description": "Backend stores trips with fare estimates derived from region pricing, supports rider booking and driver acceptance, and enforces role + verification checks. Admin can query all trips and individual trip visibility is restricted to rider/driver/admin.",
+      "reqIds": [],
+      "version": 1
+    },
+    {
+      "id": "IF-29",
+      "title": "Backend payment transaction recording and reporting",
+      "synonyms": [
+        "Payments backend",
+        "Transactions"
+      ],
+      "description": "Backend records completed payment transactions for trips, provides admin summary aggregation, admin global listing, and per-user transaction queries.",
+      "reqIds": [],
+      "version": 1
+    },
+    {
+      "id": "IF-30",
+      "title": "Backend IC HTTP outcall utility module",
+      "synonyms": [
+        "HTTP outcalls",
+        "External API calls"
+      ],
+      "description": "Provides helper functions to perform IC `http_request` GET/POST with a transform function that strips headers, and includes cycle budgeting and idempotency key for POST requests.",
+      "reqIds": [],
+      "version": 1
+    },
+    {
+      "id": "IF-31",
+      "title": "Backend blob-storage gateway maintenance mixin",
+      "synonyms": [
+        "Caffeine storage mixin",
+        "Blob GC/pruning"
+      ],
+      "description": "Includes storage mixin methods for updating authorized gateway principals, retrieving dead blobs, confirming blob deletion, checking blob liveness, and refilling a cashier canister with cycles (guarded by authorization/env vars).",
+      "reqIds": [],
+      "version": 1
+    },
+    {
+      "id": "IF-32",
+      "title": "Backend state migration for document metadata",
+      "synonyms": [
+        "Migration",
+        "Schema migration"
+      ],
+      "description": "Includes a migration module that maps old document metadata into the new shape, marking documents as not-new (`isNew=false`) during migration run.",
+      "reqIds": [],
+      "version": 1
+    },
+    {
+      "id": "feature-fix-admin-riders-and-admin-drivers-pages-so-rider-driver-lists-reliably-load-and-display-full-user-details-at-minimum-name-principal-phone-number-plus-vehicle-number-for-drivers-and-do-not-show-blank-missing-data-due-to-inconsistent-profile-principals",
+      "title": "Fix Admin Riders and Admin Drivers pages so rider/driver lists reliably load and display full user details (at minimum: name, principal, phone number; plus vehicle number for drivers) and do not show blank/missing data due to inconsistent profile principals.",
+      "reqIds": [
+        "REQ-1"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-fix-admin-visibility-of-uploaded-documents-for-riders-and-drivers-so-that-documents-remain-visible-after-multiple-uploads-and-admin-pages-can-reliably-fetch-and-display-the-correct-documents-for-a-selected-user",
+      "title": "Fix Admin visibility of uploaded documents for riders and drivers so that documents remain visible after multiple uploads and admin pages can reliably fetch and display the correct documents for a selected user.",
+      "reqIds": [
+        "REQ-2"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-extend-admin-rate-management-to-support-ride-type-specific-pricing-for-exactly-these-8-ride-types-non-a-c-cab-a-c-cab-sedan-premium-xl-auto-auto-parcel-bike-parcel-persist-pricing-per-countrycode-ridetype-in-the-backend-and-expose-query-update-methods-for-the-frontend",
+      "title": "Extend Admin Rate Management to support ride-type specific pricing for exactly these 8 ride types: Non A/c Cab, A/c Cab, Sedan, Premium, XL, Auto, Auto Parcel, Bike Parcel; persist pricing per (countryCode, rideType) in the backend and expose query/update methods for the frontend.",
+      "reqIds": [
+        "REQ-3"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-fix-the-android-apk-download-button-so-admins-users-can-reliably-download-the-latest-android-apk-from-the-ui-the-button-must-be-visible-and-must-start-a-real-file-download",
+      "title": "Fix the Android APK download button so admins/users can reliably download the latest Android APK from the UI (the button must be visible and must start a real file download).",
+      "reqIds": [
+        "REQ-5"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-fix-admin-document-retrieval-so-uploaded-documents-are-visible-in-the-admin-panel-for-all-users-riders-and-drivers-including-after-multiple-uploads",
+      "title": "Fix admin document retrieval so uploaded documents are visible in the admin panel for all users (riders and drivers), including after multiple uploads.",
+      "reqIds": [
+        "REQ-6"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-redesign-the-admin-dashboard-page-ui-frontend-src-components-adminview-tsx-to-a-modern-tailwind-dashboard-look-and-feel-while-preserving-all-existing-data-actions-and-routes-drivers-riders-documents-rate-management-payments-apk-download-customer-care-display",
+      "title": "Redesign the Admin Dashboard page UI (frontend/src/components/AdminView.tsx) to a modern Tailwind dashboard look and feel while preserving all existing data, actions, and routes (Drivers, Riders, Documents, Rate Management, Payments, APK download, customer care display).",
+      "reqIds": [
+        "REQ-7"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-create-and-apply-a-coherent-admin-visual-theme-consistent-with-a-modern-dashboard-style-typography-spacing-card-elevation-and-a-distinct-color-palette-that-avoids-blue-purple-using-existing-tailwind-css-variable-theming-and-apply-it-consistently-across-adminview-and-the-admin-pages-it-links-to-drivers-riders-documents-rates-payments",
+      "title": "Create and apply a coherent admin visual theme consistent with a modern dashboard style (typography, spacing, card elevation, and a distinct color palette that avoids blue/purple) using existing Tailwind + CSS variable theming, and apply it consistently across AdminView and the admin pages it links to (drivers, riders, documents, rates, payments).",
+      "reqIds": [
+        "REQ-8"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-improve-information-hierarchy-and-usability-of-the-admin-dashboard-tables-active-rides-and-recent-trip-history-by-refining-table-density-alignment-and-key-value-formatting-e-g-date-principals-locations-and-fare-while-keeping-the-same-underlying-data-fields",
+      "title": "Improve information hierarchy and usability of the Admin Dashboard tables (Active Rides and Recent Trip History) by refining table density, alignment, and key-value formatting (e.g., date, principals, locations, and fare) while keeping the same underlying data fields.",
+      "reqIds": [
+        "REQ-9"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-remove-the-document-verification-requirement-for-rider-and-driver-account-usage-allow-riders-and-drivers-to-book-and-accept-rides-without-waiting-for-document-approval-or-verification-status",
+      "title": "Remove the document verification requirement for rider and driver account usage: allow riders and drivers to book and accept rides without waiting for document approval or verification status.",
+      "reqIds": [
+        "REQ-10"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-keep-document-upload-functionality-available-for-riders-and-drivers-so-users-can-still-upload-required-documents-government-id-front-back-for-riders-government-id-rc-permit-insurance-fitness-for-drivers-via-the-existing-documentuploadmodal",
+      "title": "Keep document upload functionality available for riders and drivers so users can still upload required documents (government ID front/back for riders; government ID, RC, Permit, Insurance, Fitness for drivers) via the existing DocumentUploadModal.",
+      "reqIds": [
+        "REQ-11"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-ensure-admin-users-can-still-view-approve-reject-and-delete-uploaded-documents-for-all-riders-and-drivers-via-the-existing-admin-document-verification-panel-and-the-riderslistpage-driverslistpage",
+      "title": "Ensure admin users can still view, approve, reject, and delete uploaded documents for all riders and drivers via the existing admin document verification panel and the RidersListPage/DriversListPage.",
+      "reqIds": [
+        "REQ-12"
+      ],
+      "version": 1
+    }
+  ],
+  "new_feature_requests": [
+    {
+      "id": "AR-1",
+      "summary": "Fix admin panel data visibility: Riders and Drivers details not showing in admin panel (ensure lists load with full details).",
+      "reqIds": [],
+      "status": "pending"
+    },
+    {
+      "id": "AR-2",
+      "summary": "Fix/restore Rate Management in admin: section not working and rate management list missing; enable updating ride rates over time.",
+      "reqIds": [],
+      "status": "pending"
+    },
+    {
+      "id": "AR-3",
+      "summary": "Fix admin Payment section: payment buttons not working and payment method details missing (include Crypto and V Coins).",
+      "reqIds": [],
+      "status": "pending"
+    },
+    {
+      "id": "AR-4",
+      "summary": "Add/ensure Customer Care helpline number is displayed: 9550647496 (admin + user-facing help areas).",
+      "reqIds": [],
+      "status": "pending"
+    },
+    {
+      "id": "AR-5",
+      "summary": "Fix Help section AI chatbot: chatbot not working (restore functionality and ensure it loads/responds).",
+      "reqIds": [],
+      "status": "pending"
+    },
+    {
+      "id": "AR-6",
+      "summary": "Implement real OTP phone login (send/receive/verify OTP reliably; not mock-only).",
+      "reqIds": [],
+      "status": "pending"
+    },
+    {
+      "id": "AR-7",
+      "summary": "Make document uploads persistent + visible in Admin after multiple uploads; enforce required docs per role with Photo ID front/back support (Rider: any govt ID front/back; Driver: govt ID front/back + RC/Permit/Insurance/Fitness).",
+      "reqIds": [],
+      "status": "pending"
+    },
+    {
+      "id": "AR-8",
+      "summary": "Fix bottom navigation bar UX: buttons functional, clearly visible (larger/3D), white background (no transparency), and auto-hide/slide when not in use.",
+      "reqIds": [],
+      "status": "pending"
+    },
+    {
+      "id": "AR-9",
+      "summary": "Fix/restore Admin dashboard sections and data: Riders list + Drivers list visibility, Document Verification section, Rate Management list/actions, and Payments section buttons/details (incl. Crypto & V Coins) + show customer care number 9550647496 + restore Help/AI chatbot.",
+      "reqIds": [
+        "AR-1",
+        "AR-2",
+        "AR-3",
+        "AR-4",
+        "AR-5"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AR-10",
+      "summary": "Fix admin panel visibility in draft mode: admin dashboard/routes not showing when testing in draft environment.",
+      "reqIds": [],
+      "status": "pending"
+    },
+    {
+      "id": "AR-11",
+      "summary": "Fix/restore APK download option: ensure latest APK download link/button is visible and successfully downloads from the app/admin dashboard.",
+      "reqIds": [],
+      "status": "pending"
+    },
+    {
+      "id": "AR-12",
+      "summary": "Extend Admin Rate Management to support ride-type specific pricing categories: Non A/c Cab, A/c Cab, Sedan, Premium, XL, Auto, Auto Parcel, Bike Parcel.",
+      "reqIds": [],
+      "status": "pending"
+    },
+    {
+      "id": "AR-16",
+      "summary": "Update trip fare calculation/booking logic to use the ride-type specific pricing (based on TripRequest.tripType) when available; fall back to the region default pricing when no ride-type pricing exists.",
+      "reqIds": [
+        "REQ-4"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AR-17",
+      "summary": "Redesign the Admin dashboard UI with a modern Tailwind (dashboard-style) look and feel.",
+      "reqIds": [],
+      "status": "pending"
+    },
+    {
+      "id": "AR-18",
+      "summary": "Remove document verification requirement for rider/driver account usage: allow riders and drivers to use the app (book/accept rides) without waiting for document approval; keep document upload/viewing in admin but make verification optional.",
+      "reqIds": [],
+      "status": "pending"
+    },
+    {
+      "id": "AR-22",
+      "summary": "Update backend logic to treat document verification status as optional metadata that does not block trip booking or acceptance: remove any checks in bookTrip and acceptTrip that require the caller's documents to be verified.",
+      "reqIds": [
+        "REQ-13"
+      ],
+      "status": "pending"
+    }
+  ],
+  "gameProjectType": "none",
+  "projectName": "V Ride Eazy",
+  "clarification_mode": "pro",
+  "clarification_rounds": 0
+}
